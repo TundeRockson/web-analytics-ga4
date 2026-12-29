@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: fct_ga4__sessions
+    description: >
+      Every session with its website, credited source and channel group, landing page, device, country and region,
+      and whether it was engaged. Channel groups follow GA4's default rules; direct sessions inherit the user's
+      last non-direct source within the lookback window, as GA4 does.
+    columns:
+      - name: session_key
+        tests: [unique, not_null]
+      - name: channel_group
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Direct', 'Organic Search', 'Paid Search', 'Paid Social', 'Paid Other', 'Organic Social',
+                         'Email', 'Affiliates', 'Referral', 'Unassigned']
+      - name: region
+        tests:
+          - accepted_values:
+              arguments: {values: ['Americas', 'EMEA', 'Asia-Pacific', 'Other / Unknown']}
+
+  - name: fct_ga4__page_views
+    description: Every page view with its page, site section and, for Insights pages, content type.
+    columns:
+      - name: page_view_key
+        tests: [unique, not_null]
+      - name: session_key
+        tests:
+          - relationships:
+              arguments: {to: ref('fct_ga4__sessions'), field: session_key}
+
+  - name: dim_ga4__pages
+    description: Every page that was viewed, with its latest title.
+    tests:
+      - unique_combination:
+          arguments: {columns: ['website', 'page_path']}
+
+  - name: ga4_country_quality
+    description: Engagement by country and fiscal year, flagging countries whose traffic looks like bots.
+    tests:
+      - unique_combination:
+          arguments: {columns: ['country', 'fiscal_year']}

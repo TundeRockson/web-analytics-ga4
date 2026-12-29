@@ -1,0 +1,16 @@
+version: 2
+
+seeds:
+  - name: ga4_streams
+    description: The three websites on Company A's GA4 property, one data stream each.
+    columns:
+      - name: stream_id
+        tests: [unique, not_null]
+    config:
+      column_types: {stream_id: varchar}
+
+  - name: country_regions
+    description: The region each country reports under. Countries not listed fall into Other / Unknown.
+    columns:
+      - name: country
+        tests: [unique, not_null]

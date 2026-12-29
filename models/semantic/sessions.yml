@@ -1,0 +1,143 @@
+version: 2
+
+semantic_models:
+  - name: sessions
+    description: One row per GA4 session, from fct_ga4__sessions.
+    model: ref('fct_ga4__sessions')
+    defaults:
+      agg_time_dimension: session_date
+    entities:
+      - name: session
+        type: primary
+        expr: session_key
+      - name: visitor
+        type: foreign
+        expr: user_pseudo_id
+    dimensions:
+      - name: session_date
+        type: time
+        type_params:
+          time_granularity: day
+      - name: website
+        type: categorical
+      - name: channel_group
+        type: categorical
+      - name: channel_category
+        type: categorical
+      - name: source
+        type: categorical
+      - name: medium
+        type: categorical
+      - name: campaign
+        type: categorical
+      - name: landing_page_path
+        type: categorical
+      - name: device_category
+        type: categorical
+      - name: country
+        type: categorical
+      - name: region
+        type: categorical
+      - name: is_new_user
+        type: categorical
+      - name: is_engaged
+        type: categorical
+      - name: is_credited_to_earlier_source
+        type: categorical
+    measures:
+      - name: session_count
+        description: Sessions.
+        agg: count
+        expr: session_key
+      - name: engaged_session_count
+        description: Sessions GA4 counts as engaged (10 seconds or more, two or more page views, or a key event).
+        agg: sum
+        expr: "case when is_engaged then 1 else 0 end"
+      - name: engagement_seconds_total
+        agg: sum
+        expr: engagement_seconds
+      - name: visitor_count
+        agg: count_distinct
+        expr: user_pseudo_id
+      - name: new_visitor_count
+        agg: count_distinct
+        expr: "case when is_new_user then user_pseudo_id end"
+      - name: key_event_count
+        agg: sum
+        expr: key_events
+      - name: sign_up_count
+        agg: sum
+        expr: sign_ups
+      - name: country_count
+        description: Distinct countries, leaving out (not set).
+        agg: count_distinct
+        expr: "case when country != '(not set)' then country end"
+
+metrics:
+  - name: sessions
+    label: Sessions
+    type: simple
+    type_params:
+      measure: session_count
+
+  - name: engaged_sessions
+    label: Engaged sessions
+    type: simple
+    type_params:
+      measure: engaged_session_count
+
+  - name: engagement_rate
+    label: Engagement rate
+    description: Engaged sessions as a share of all sessions.
+    type: ratio
+    type_params:
+      numerator: engaged_sessions
+      denominator: sessions
+
+  - name: users
+    label: Users
+    description: Distinct visitors (GA4 user_pseudo_id, one per browser).
+    type: simple
+    type_params:
+      measure: visitor_count
+
+  - name: new_users
+    label: New users
+    type: simple
+    type_params:
+      measure: new_visitor_count
+
+  - name: engagement_seconds
+    label: Engagement time (seconds)
+    type: simple
+    type_params:
+      measure: engagement_seconds_total
+
+  - name: avg_engagement_per_session
+    label: Average engagement time per session
+    description: Engagement seconds divided by sessions.
+    type: ratio
+    type_params:
+      numerator: engagement_seconds
+      denominator: sessions
+
+  - name: key_events
+    label: Key events
+    description: Sign-ups and event registrations.
+    type: simple
+    type_params:
+      measure: key_event_count
+
+  - name: key_event_rate
+    label: Key event rate
+    description: Key events per session.
+    type: ratio
+    type_params:
+      numerator: key_events
+      denominator: sessions
+
+  - name: countries_reached
+    label: Countries reached
+    type: simple
+    type_params:
+      measure: country_count

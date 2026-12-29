@@ -1,0 +1,31 @@
+name: web_analytics
+version: "1.0.0"
+config-version: 2
+profile: web_analytics
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # the day the data runs up to; fixed so every build gives the same answer
+  as_of_date: "2026-12-28"
+  # GA4 credits a direct session to the last non-direct source within this many days
+  attribution_lookback_days: 90
+  # a country whose engagement rate stays under this, on real volume, is flagged as likely bots
+  bot_flag_engagement_rate: 0.35
+
+models:
+  web_analytics:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: view
+    marts:
+      +materialized: table
+
+seeds:
+  web_analytics:
+    +schema: seeds

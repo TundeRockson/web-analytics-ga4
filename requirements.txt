@@ -1,0 +1,4 @@
+dbt-duckdb>=1.9,<2.0
+dbt-metricflow>=0.11
+numpy>=1.26
+pyarrow>=15

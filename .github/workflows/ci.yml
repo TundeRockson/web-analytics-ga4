@@ -1,0 +1,38 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      DBT_PROFILES_DIR: .
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Generate synthetic GA4 export
+        run: python scripts/generate_data.py
+
+      - name: Build and test
+        run: dbt build
+
+      - name: Validate the semantic layer
+        run: mf validate-configs
+
+      # the dashboard's data must match what the semantic layer returns
+      - name: Check the dashboard data is current
+        run: |
+          python scripts/export_dashboard.py
+          git diff --exit-code docs/data.json

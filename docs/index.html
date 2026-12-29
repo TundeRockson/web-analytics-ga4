@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Website analytics dashboard</title>
+<meta name="description" content="Traffic, acquisition, audience and content for three websites, from a synthetic GA4 export modeled in dbt and served through a MetricFlow semantic layer.">
+<meta property="og:title" content="Website analytics dashboard">
+<meta property="og:description" content="GA4 traffic, channels, audience and content, every metric defined once in a MetricFlow semantic layer. Built with dbt on DuckDB.">
+<meta property="og:image" content="https://tunderockson.github.io/web-analytics-ga4-dbt/dashboard.png">
+<meta property="og:url" content="https://tunderockson.github.io/web-analytics-ga4-dbt/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/vega@5.30.0/build/vega.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vega-lite@5.21.0/build/vega-lite.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vega-embed@6.26.0/build/vega-embed.min.js"></script>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f1f0ee; --card: #ffffff; --line: #dbd9d6; --text: #1f1f1e; --muted: #55565a;
+  --chrome: #262624; --select: #ecebe7; --link: #1c5cab;
+  /* Set1, the palette the original dashboards use */
+  --red: #e41a1c; --blue: #377eb8; --green: #4daf4a; --purple: #984ea3; --orange: #ff7f00; --gray: #999999;
+  --cell-bar: #008fbe; --low: #e75300; --flag: #c8102e;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #1b1b1a; --card: #262624; --line: #3a3a38; --text: #ecebe7; --muted: #a9a8a4;
+    --chrome: #ecebe7; --select: #33332f; --link: #86b6ef; --blue: #5a9be6; --purple: #b57cc0; --cell-bar: #2aa9d6;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #1b1b1a; --card: #262624; --line: #3a3a38; --text: #ecebe7; --muted: #a9a8a4;
+  --chrome: #ecebe7; --select: #33332f; --link: #86b6ef; --blue: #5a9be6; --purple: #b57cc0; --cell-bar: #2aa9d6;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--link); }
+.wrap { max-width: 1320px; margin: 0 auto; padding: 0 32px 40px; }
+.masthead { background: var(--card); border-bottom: 1px solid var(--line); }
+.masthead .wrap { display: flex; align-items: center; gap: 28px; padding-top: 0; padding-bottom: 0; min-height: 52px; flex-wrap: wrap; }
+.brand { font-weight: 600; font-size: 15px; white-space: nowrap; }
+nav { display: flex; gap: 2px; overflow-x: auto; }
+nav a { color: var(--muted); text-decoration: none; padding: 15px 12px 13px; border-bottom: 2px solid transparent; font-weight: 500; white-space: nowrap; }
+nav a:hover { color: var(--text); }
+nav a[aria-current="page"] { color: var(--text); border-bottom-color: var(--chrome); }
+.page-head { margin: 26px 0 14px; }
+h1 { font-size: 24px; font-weight: 600; margin: 0 0 4px; letter-spacing: -0.2px; }
+.lede { color: var(--muted); margin: 0; max-width: 820px; }
+.filters { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 0 0 16px; }
+.filters label { color: var(--muted); font-size: 12px; }
+.seg { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 2px; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: none; color: var(--muted); padding: 5px 12px; border-radius: 6px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--select); color: var(--text); font-weight: 600; }
+select, input[type="search"] { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 8px; padding: 6px 10px; }
+select:disabled { opacity: 0.5; }
+.stamp { color: var(--muted); font-size: 12px; margin-left: auto; }
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+.s2 { grid-column: span 2; } .s3 { grid-column: span 3; } .s4 { grid-column: span 4; } .s5 { grid-column: span 5; }
+.s6 { grid-column: span 6; } .s7 { grid-column: span 7; } .s8 { grid-column: span 8; } .s12 { grid-column: span 12; }
+h2 { font-size: 15px; font-weight: 600; margin: 0 0 2px; }
+.sub { color: var(--muted); font-size: 12.5px; margin: 0 0 12px; }
+.kpi .label { color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.kpi .value { font-size: 28px; font-weight: 600; letter-spacing: -0.5px; line-height: 1.15; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
+.kpi .note { color: var(--muted); font-size: 12px; }
+.progress { height: 8px; border-radius: 4px; background: var(--select); overflow: hidden; margin: 8px 0 6px; }
+.progress > div { height: 100%; border-radius: 4px; background: var(--red); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.chart { width: 100%; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 7px 10px; border-bottom: 1px solid var(--line); }
+td.r, th.r { text-align: right; }
+.tbl-wrap { overflow-x: auto; }
+.scroll { max-height: 520px; overflow: auto; }
+.cellbar { display: grid; grid-template-columns: minmax(60px, 1fr) 46px; gap: 8px; align-items: center; }
+.cellbar .t { height: 8px; border-radius: 4px; background: var(--select); overflow: hidden; }
+.cellbar .t > div { height: 100%; border-radius: 4px; background: var(--cell-bar); }
+.cellbar.low .t > div { background: var(--low); }
+.cellbar.low span { color: var(--low); font-weight: 600; }
+.chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.chip::before { content: ""; width: 9px; height: 9px; border-radius: 2px; background: var(--c); }
+.regions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.region { border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: 8px; padding: 14px 16px; }
+.region .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.region .name { font-size: 15px; font-weight: 600; }
+.region .share { font-size: 24px; font-weight: 700; }
+.region .bar { height: 8px; border-radius: 4px; background: var(--select); margin: 10px 0 12px; }
+.region .bar > div { height: 100%; border-radius: 4px; background: var(--c); }
+.facts { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 13px; margin: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.rate-row { display: grid; grid-template-columns: 120px minmax(0, 1fr) 54px; gap: 12px; align-items: center; margin: 12px 0; font-size: 14px; }
+.rate-row .t { height: 12px; border-radius: 6px; background: var(--select); }
+.rate-row .t > div { height: 100%; border-radius: 6px; background: var(--c); }
+.flag { display: flex; gap: 12px; margin-top: 16px; padding: 12px 14px; border-radius: 8px; border: 1px solid rgba(200, 16, 46, 0.35); background: rgba(200, 16, 46, 0.08); font-size: 13px; line-height: 1.5; }
+.flag b { flex: none; height: fit-content; padding: 3px 7px; border-radius: 4px; background: var(--flag); color: #fff; font-size: 11px; letter-spacing: 0.04em; }
+.types { display: grid; gap: 10px; }
+.type-row { display: grid; grid-template-columns: 90px minmax(0, 1fr) 64px; gap: 10px; align-items: center; font-size: 13px; }
+.type-row .t { height: 10px; border-radius: 5px; background: var(--select); }
+.type-row .t > div { height: 100%; border-radius: 5px; background: var(--c); }
+.about { color: var(--muted); font-size: 13px; line-height: 1.6; }
+.about p { margin: 0 0 8px; }
+section[data-page] { display: none; }
+section[data-page].on { display: block; }
+footer { margin-top: 20px; color: var(--muted); font-size: 12px; }
+#vg-tooltip-element { font-family: Inter, system-ui, sans-serif; }
+@media (max-width: 1000px) {
+  .regions { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 860px) {
+  .wrap { padding: 0 16px 32px; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .s2, .s3 { grid-column: span 1; }
+  .s4, .s5, .s6, .s7, .s8, .s12 { grid-column: span 2; }
+  .masthead .wrap { gap: 4px; padding-top: 10px; }
+  .stamp { margin-left: 0; }
+  .rate-row { grid-template-columns: 96px minmax(0, 1fr) 48px; }
+}
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap">
+    <div class="brand">Website analytics</div>
+    <nav aria-label="Pages">
+      <a href="#overview" data-nav="overview">Website overview</a>
+      <a href="#acquisition" data-nav="acquisition">Marketing and acquisition</a>
+      <a href="#audience" data-nav="audience">Audience and reach</a>
+      <a href="#content" data-nav="content">Insights content</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="page-head">
+    <h1 id="page-title"></h1>
+    <p class="lede" id="page-lede"></p>
+  </div>
+  <div class="filters">
+    <label>Fiscal year</label>
+    <div class="seg" role="group" aria-label="Fiscal year" id="f-fy"></div>
+    <label for="f-site">Website</label>
+    <select id="f-site">
+      <option value="All">All websites</option>
+      <option>Main site</option>
+      <option>Member portal</option>
+      <option>Learning hub</option>
+    </select>
+    <span class="stamp" id="stamp"></span>
+  </div>
+
+  <!-- overview -->
+  <section data-page="overview">
+    <div class="grid">
+      <div class="card kpi s2"><div class="label">Sessions</div><div class="value" id="o-sessions"></div><div class="note" id="o-sessions-n"></div></div>
+      <div class="card kpi s2"><div class="label">Page views</div><div class="value" id="o-pv"></div><div class="note" id="o-pv-n"></div></div>
+      <div class="card kpi s2"><div class="label">Users</div><div class="value" id="o-users"></div><div class="note" id="o-users-n"></div></div>
+      <div class="card kpi s2"><div class="label">Engagement rate</div><div class="value" id="o-er"></div><div class="note">engaged sessions out of all</div></div>
+      <div class="card kpi s2"><div class="label">Avg engagement per session</div><div class="value" id="o-avg"></div><div class="note">minutes and seconds</div></div>
+      <div class="card kpi s2"><div class="label">Insights page views</div><div class="value" id="o-ins"></div><div class="note" id="o-ins-n"></div></div>
+
+      <div class="card s8">
+        <h2>Page views by month</h2>
+        <p class="sub">Stacked by website.</p>
+        <div class="legend"><span><i style="background:var(--blue)"></i>Main site</span><span><i style="background:var(--purple)"></i>Member portal</span><span><i style="background:var(--orange)"></i>Learning hub</span></div>
+        <div class="chart" id="c-pv-month"></div>
+      </div>
+      <div class="card s4">
+        <h2>Device share</h2>
+        <p class="sub">Share of sessions by device.</p>
+        <div class="chart" id="c-devices"></div>
+      </div>
+
+      <div class="card s12">
+        <h2>Traffic by website</h2>
+        <p class="sub">Users are counted per website, so they don't add up across websites: one person on two sites counts on each.</p>
+        <div class="tbl-wrap"><table id="t-sites"></table></div>
+      </div>
+
+      <div class="card s6">
+        <h2>Sessions by channel</h2>
+        <p class="sub">GA4 default channel groups, crediting direct return visits to the source that brought the visitor before.</p>
+        <div class="chart" id="c-channels"></div>
+      </div>
+      <div class="card s6">
+        <h2>Top countries</h2>
+        <p class="sub">Sessions, colored by region.</p>
+        <div class="chart" id="c-countries"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- acquisition -->
+  <section data-page="acquisition">
+    <div class="grid">
+      <div class="card kpi s3"><div class="label">Sessions</div><div class="value" id="a-sessions"></div><div class="note" id="a-sessions-n"></div></div>
+      <div class="card kpi s3"><div class="label">Engagement rate</div><div class="value" id="a-er"></div><div class="note">engaged sessions out of all</div></div>
+      <div class="card kpi s3"><div class="label">Paid sessions</div><div class="value" id="a-paid"></div><div class="progress"><div id="a-paid-p" style="background:var(--orange)"></div></div><div class="note" id="a-paid-n"></div></div>
+      <div class="card kpi s3"><div class="label">Earned sessions</div><div class="value" id="a-earned"></div><div class="progress"><div id="a-earned-p" style="background:var(--green)"></div></div><div class="note" id="a-earned-n"></div></div>
+
+      <div class="card s12">
+        <h2>Sessions by channel category, by month</h2>
+        <p class="sub">Earned is search, social, email and referrals; paid is search and social ads; the rest arrived with no source GA4 could place.</p>
+        <div class="legend"><span><i style="background:var(--green)"></i>Earned</span><span><i style="background:var(--orange)"></i>Paid</span><span><i style="background:var(--gray)"></i>Direct and unassigned</span></div>
+        <div class="chart" id="c-cat-month"></div>
+      </div>
+
+      <div class="card s6">
+        <h2>Channel quality</h2>
+        <p class="sub">Engagement rate by channel, best first. Rates under 35% are highlighted.</p>
+        <div class="tbl-wrap"><table id="t-quality"></table></div>
+      </div>
+      <div class="card s6">
+        <h2>How new visitors first find us</h2>
+        <p class="sub">New users by the channel of their first session.</p>
+        <div class="chart" id="c-new"></div>
+      </div>
+
+      <div class="card s6">
+        <h2>Top 15 sources</h2>
+        <div class="tbl-wrap"><table id="t-sources"></table></div>
+      </div>
+      <div class="card s6">
+        <h2>Top 15 named campaigns</h2>
+        <p class="sub">Campaign names typed different ways (Membership Drive, membership_drive, MEMBERSHIP-DRIVE) are counted as one.</p>
+        <div class="tbl-wrap"><table id="t-campaigns"></table></div>
+      </div>
+
+      <div class="card s12 about">
+        <h2 style="color:var(--text)">About this data</h2>
+        <div id="about"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- audience -->
+  <section data-page="audience">
+    <div class="grid">
+      <div class="card kpi s3"><div class="label">Engaged sessions</div><div class="value" id="u-eng"></div><div class="progress"><div id="u-eng-p"></div></div><div class="note" id="u-eng-n"></div></div>
+      <div class="card kpi s3"><div class="label">Outside the Americas</div><div class="value" id="u-out"></div><div class="note">of engaged sessions</div></div>
+      <div class="card kpi s3"><div class="label">Countries reached</div><div class="value" id="u-countries"></div><div class="note">with at least one session</div></div>
+      <div class="card kpi s3"><div class="label">Mobile share</div><div class="value" id="u-mobile"></div><div class="note">of sessions, phones and tablets</div></div>
+
+      <div class="card s12">
+        <h2>Where engaged visits come from</h2>
+        <p class="sub">Share of engaged sessions by region.</p>
+        <div class="regions" id="regions"></div>
+      </div>
+
+      <div class="card s12">
+        <h2>Engaged sessions by region, by month</h2>
+        <div class="legend"><span><i style="background:var(--red)"></i>Americas</span><span><i style="background:var(--green)"></i>EMEA</span><span><i style="background:var(--blue)"></i>Asia-Pacific</span></div>
+        <div class="chart" id="c-region-month"></div>
+      </div>
+
+      <div class="card s6">
+        <h2>Region engagement rate</h2>
+        <p class="sub">Share of visits that were engaged, by region.</p>
+        <div id="region-rates"></div>
+      </div>
+      <div class="card s6">
+        <h2>Device mix</h2>
+        <p class="sub">Share of engaged sessions by device, for each website.</p>
+        <div class="legend"><span><i style="background:var(--blue)"></i>Desktop</span><span><i style="background:var(--red)"></i>Mobile</span><span><i style="background:var(--green)"></i>Tablet</span></div>
+        <div class="chart" id="c-device-mix"></div>
+      </div>
+
+      <div class="card s12">
+        <h2>Top 20 countries</h2>
+        <p class="sub">Ranked by engaged sessions. Engagement rates under 35% are highlighted.</p>
+        <div class="tbl-wrap"><table id="t-countries"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- content -->
+  <section data-page="content">
+    <div class="grid">
+      <div class="card kpi s3"><div class="label">Insights page views</div><div class="value" id="i-pv"></div><div class="note" id="i-pv-n"></div></div>
+      <div class="card kpi s3"><div class="label">Pages read</div><div class="value" id="i-read"></div><div class="note">Insights pages viewed at least once</div></div>
+      <div class="card kpi s3"><div class="label">Time per view</div><div class="value" id="i-time"></div><div class="note">minutes and seconds of engagement</div></div>
+      <div class="card kpi s3"><div class="label">Most viewed type</div><div class="value" id="i-type"></div><div class="note" id="i-type-n"></div></div>
+
+      <div class="card s8">
+        <h2>Insights views by month</h2>
+        <p class="sub">Stacked by content type.</p>
+        <div class="legend" id="type-legend"></div>
+        <div class="chart" id="c-ins-month"></div>
+      </div>
+      <div class="card s4">
+        <h2>Views by content type</h2>
+        <p class="sub">Share of views, with time per view. Reports hold readers longest.</p>
+        <div class="types" id="types"></div>
+      </div>
+
+      <div class="card s12">
+        <h2>Top Insight pages</h2>
+        <div class="filters" style="margin:4px 0 10px"><input type="search" id="f-title" placeholder="Search titles" aria-label="Search titles"></div>
+        <div class="tbl-wrap scroll"><table id="t-pages"></table></div>
+      </div>
+
+      <div class="card s12">
+        <h2>Content by month</h2>
+        <p class="sub">Insights page views by content type and month.</p>
+        <div class="tbl-wrap"><table id="t-content-month"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Company A and its websites are placeholders, and the data is a synthetic GA4 export. Every metric comes from the MetricFlow semantic layer in
+    <a href="https://github.com/TundeRockson/web-analytics-ga4-dbt">web-analytics-ga4-dbt</a>, built by Tunde Rockson with dbt on DuckDB.
+  </footer>
+</main>
+
+<script>
+const n0 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const pct = v => v == null ? "" : (v * 100).toFixed(v < 0.1 && v > 0 ? 1 : 0) + "%";
+const mmss = s => s == null ? "" : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fyLabel = fy => `FY${String((fy - 1) % 100).padStart(2, "0")}-${String(fy % 100).padStart(2, "0")}`;
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const SITES = ["Main site", "Member portal", "Learning hub"];
+const SITE_C = { "Main site": "--blue", "Member portal": "--purple", "Learning hub": "--orange" };
+const REGIONS = ["Americas", "EMEA", "Asia-Pacific"];
+const REGION_C = { "Americas": "--red", "EMEA": "--green", "Asia-Pacific": "--blue", "Other / Unknown": "--gray" };
+const DEVICE_C = { desktop: "--blue", mobile: "--red", tablet: "--green" };
+const CAT_C = { "Earned": "--green", "Paid": "--orange", "Direct and unassigned": "--gray" };
+const TYPES = ["article", "report", "podcast", "video", "briefing"];
+const TYPE_C = { article: "--red", report: "--blue", podcast: "--green", video: "--purple", briefing: "--orange" };
+const LOW = 0.35;
+const PAGES = {
+  overview: ["Website overview", "Traffic and engagement across Company A's three websites for the fiscal year: sessions, page views, engagement, Insights readership, and where visitors come from."],
+  acquisition: ["Marketing and acquisition", "How visitors find the websites, which channels bring the most engaged traffic, and the sources and campaigns behind them."],
+  audience: ["Audience and reach", "Where visitors come from and how they visit: engaged sessions and engagement by region, country and device."],
+  content: ["Insights content", "How Insights articles, reports, podcasts, videos and briefings perform on the main site: page views, time per view, readership by type over time, and the most-read pages."]
+};
+
+function vlConfig() {
+  return { background: null, font: "Inter, system-ui, sans-serif", view: { stroke: null },
+    axis: { labelColor: css("--muted"), titleColor: css("--muted"), labelFontSize: 11, titleFontSize: 11, titleFontWeight: 400,
+            domainColor: css("--line"), tickColor: css("--line"), gridColor: css("--line") } };
+}
+const embed = (el, spec) => vegaEmbed(el, { $schema: "https://vega.github.io/schema/vega-lite/v5.json", ...spec },
+  { actions: false, renderer: "svg", config: vlConfig() });
+const colorScale = (domain, map) => ({ domain, range: domain.map(d => css(map[d])) });
+
+let D, page = "overview", fy, site = "All";
+const pick = (rows, extra = {}) => rows.filter(r => r.fiscal_year === fy && (r.website === undefined || r.website === site)
+  && Object.entries(extra).every(([k, v]) => r[k] === v));
+const monthOf = m => new Date(m + "-01T00:00").toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+const fyOfMonth = m => +m.slice(0, 4) + (+m.slice(5, 7) >= 7 ? 1 : 0);
+
+fetch("data.json").then(r => r.json()).then(d => {
+  D = d;
+  const years = [...new Set(d.totals.map(t => t.fiscal_year))].sort();
+  const lastComplete = years.filter(y => `${y}-06-30` <= d.as_of).pop() || years.at(-1);
+  fy = lastComplete;
+  document.getElementById("f-fy").innerHTML = years.map(y =>
+    `<button data-fy="${y}" aria-pressed="${y === fy}">${fyLabel(y)}${`${y}-06-30` > d.as_of ? " so far" : ""}</button>`).join("");
+  document.querySelectorAll("[data-fy]").forEach(b => b.addEventListener("click", () => {
+    fy = +b.dataset.fy;
+    document.querySelectorAll("[data-fy]").forEach(x => x.setAttribute("aria-pressed", x === b));
+    render();
+  }));
+  document.getElementById("f-site").addEventListener("input", e => { site = e.target.value; render(); });
+  document.getElementById("f-title").addEventListener("input", renderPages);
+  window.addEventListener("hashchange", route);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+  route();
+});
+
+function route() {
+  const h = location.hash.slice(1);
+  page = PAGES[h] ? h : "overview";
+  document.querySelectorAll("[data-page]").forEach(s => s.classList.toggle("on", s.dataset.page === page));
+  document.querySelectorAll("[data-nav]").forEach(a => a.dataset.nav === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  document.getElementById("page-title").textContent = PAGES[page][0];
+  document.getElementById("page-lede").textContent = PAGES[page][1];
+  render();
+}
+
+function render() {
+  const partial = `${fy}-06-30` > D.as_of;
+  const siteBox = document.getElementById("f-site");
+  siteBox.disabled = page === "content";
+  document.getElementById("stamp").textContent = page === "content"
+    ? "Insights live on the main site, so this page always shows it"
+    : `${fyLabel(fy)}: July ${fy - 1} to ${partial ? "December 28, " + (fy - 1) : "June " + fy}`;
+  if (page === "overview") overview();
+  if (page === "acquisition") acquisition();
+  if (page === "audience") audience();
+  if (page === "content") content();
+}
+
+const set = (id, v) => { document.getElementById(id).textContent = v; };
+const prev = (rows, extra = {}) => rows.find(r => r.fiscal_year === fy - 1 && r.website === site && Object.entries(extra).every(([k, v]) => r[k] === v));
+function vsLast(id, now, before) {
+  const partial = `${fy}-06-30` > D.as_of;
+  set(id, before && !partial ? `${now >= before ? "+" : "−"}${pct(Math.abs(now / before - 1))} vs ${fyLabel(fy - 1)}` : partial ? "year to date" : "");
+}
+
+/* overview */
+function overview() {
+  const t = pick(D.totals)[0];
+  const tp = prev(D.totals);
+  set("o-sessions", n0.format(t.sessions)); vsLast("o-sessions-n", t.sessions, tp && tp.sessions);
+  const pv = D.page_views.filter(r => r.fiscal_year === fy && (site === "All" || r.page_website === site)).reduce((s, r) => s + r.page_views, 0);
+  const pvp = D.page_views.filter(r => r.fiscal_year === fy - 1 && (site === "All" || r.page_website === site)).reduce((s, r) => s + r.page_views, 0);
+  set("o-pv", n0.format(pv)); vsLast("o-pv-n", pv, pvp);
+  set("o-users", n0.format(t.users)); vsLast("o-users-n", t.users, tp && tp.users);
+  set("o-er", pct(t.engagement_rate));
+  set("o-avg", mmss(t.avg_engagement_per_session));
+  const ins = D.insights_totals.find(r => r.fiscal_year === fy);
+  if (site === "All" || site === "Main site") {
+    set("o-ins", n0.format(ins.page_views));
+    set("o-ins-n", `${pct(ins.page_views / pv)} of ${site === "All" ? "all" : "main site"} page views`);
+  } else { set("o-ins", "n/a"); set("o-ins-n", "Insights live on the main site"); }
+
+  const months = D.page_views_month.filter(r => fyOfMonth(r.month) === fy && (site === "All" || r.page_website === site))
+    .map(r => ({ ...r, label: monthOf(r.month) }));
+  embed("#c-pv-month", {
+    width: "container", height: 230, data: { values: months },
+    mark: { type: "bar", width: { band: 0.7 } },
+    encoding: {
+      x: { field: "label", type: "ordinal", sort: { field: "month" }, axis: { title: null, labelAngle: 0 } },
+      y: { field: "page_views", type: "quantitative", aggregate: "sum", axis: { title: null, grid: true, format: "~s", tickCount: 4 } },
+      color: { field: "page_website", type: "nominal", scale: colorScale(SITES, SITE_C), legend: null },
+      order: { field: "page_website", sort: "descending" },
+      tooltip: [{ field: "label", title: "Month" }, { field: "page_website", title: "Website" }, { field: "page_views", title: "Page views", format: "," }]
+    }
+  });
+
+  const dev = pick(D.devices);
+  const total = dev.reduce((s, r) => s + r.sessions, 0);
+  const devRows = dev.map(r => ({ ...r, name: cap(r.device_category), share: r.sessions / total }));
+  embed("#c-devices", {
+    width: "container", height: 230, data: { values: devRows },
+    layer: [
+      { mark: { type: "arc", innerRadius: 55, outerRadius: 95, stroke: css("--card"), strokeWidth: 2 },
+        encoding: { theta: { field: "sessions", type: "quantitative", stack: true },
+                    color: { field: "device_category", type: "nominal", scale: colorScale(["desktop", "mobile", "tablet"], DEVICE_C),
+                             legend: { title: null, orient: "bottom", labelColor: css("--muted"), labelExpr: "upper(slice(datum.label,0,1)) + slice(datum.label,1)" } },
+                    order: { field: "sessions", sort: "descending" },
+                    tooltip: [{ field: "name", title: "Device" }, { field: "sessions", title: "Sessions", format: "," }, { field: "share", title: "Share", format: ".0%" }] } },
+      { mark: { type: "text", radius: 118, fontSize: 11, fontWeight: 600, color: css("--text") },
+        encoding: { theta: { field: "sessions", type: "quantitative", stack: true }, order: { field: "sessions", sort: "descending" },
+                    text: { field: "share", format: ".0%" } } }
+    ]
+  });
+
+  const sites = (site === "All" ? SITES : [site]).map(s => {
+    const r = D.totals.find(x => x.fiscal_year === fy && x.website === s);
+    const p = D.page_views.find(x => x.fiscal_year === fy && x.page_website === s);
+    return { ...r, page_views: p ? p.page_views : 0 };
+  });
+  let html = `<thead><tr><th>Website</th><th class="r">Sessions</th><th class="r">Users</th><th class="r">Page views</th><th class="r">Pages per session</th><th style="min-width:180px">Engagement rate</th><th class="r">Avg engagement</th><th class="r">Key events</th></tr></thead><tbody>`;
+  html += sites.map(r => `<tr><td><span class="chip" style="--c:var(${SITE_C[r.website]})">${r.website}</span></td>
+    <td class="r">${n0.format(r.sessions)}</td><td class="r">${n0.format(r.users)}</td><td class="r">${n0.format(r.page_views)}</td>
+    <td class="r">${(r.page_views / r.sessions).toFixed(1)}</td><td>${cellbar(r.engagement_rate)}</td>
+    <td class="r">${mmss(r.avg_engagement_per_session)}</td><td class="r">${n0.format(r.key_events)}</td></tr>`).join("");
+  document.getElementById("t-sites").innerHTML = html + "</tbody>";
+
+  const ch = pick(D.channels).sort((a, b) => b.sessions - a.sessions);
+  embed("#c-channels", {
+    width: "container", height: 260, data: { values: ch },
+    encoding: { y: { field: "channel_group", type: "nominal", sort: "-x", axis: { title: null } },
+                x: { field: "sessions", type: "quantitative", axis: { title: null, grid: true, format: "~s", tickCount: 4 } } },
+    layer: [
+      { mark: { type: "bar", color: css("--blue"), cornerRadiusEnd: 4, height: { band: 0.65 } },
+        encoding: { tooltip: [{ field: "channel_group", title: "Channel" }, { field: "sessions", title: "Sessions", format: "," },
+                              { field: "engagement_rate", title: "Engagement rate", format: ".0%" }] } },
+      { mark: { type: "text", align: "left", dx: 4, fontSize: 11, color: css("--muted") }, encoding: { text: { field: "sessions", format: "," } } }
+    ]
+  });
+
+  const countries = pick(D.countries).filter(r => r.country !== "(not set)").sort((a, b) => b.sessions - a.sessions).slice(0, 10);
+  embed("#c-countries", {
+    width: "container", height: 260, data: { values: countries },
+    encoding: { y: { field: "country", type: "nominal", sort: "-x", axis: { title: null } },
+                x: { field: "sessions", type: "quantitative", axis: { title: null, grid: true, format: "~s", tickCount: 4 } } },
+    layer: [
+      { mark: { type: "bar", cornerRadiusEnd: 4, height: { band: 0.65 } },
+        encoding: { color: { field: "region", type: "nominal", scale: colorScale(REGIONS, REGION_C), legend: { title: null, orient: "top", labelColor: css("--muted") } },
+                    tooltip: [{ field: "country", title: "Country" }, { field: "region", title: "Region" }, { field: "sessions", title: "Sessions", format: "," },
+                              { field: "engagement_rate", title: "Engagement rate", format: ".0%" }] } },
+      { mark: { type: "text", align: "left", dx: 4, fontSize: 11, color: css("--muted") }, encoding: { text: { field: "sessions", format: "," } } }
+    ]
+  });
+}
+
+function cellbar(v, low = false) {
+  return `<div class="cellbar${low ? " low" : ""}"><div class="t"><div style="width:${Math.min(100, v * 100)}%"></div></div><span class="r">${pct(v)}</span></div>`;
+}
+
+/* acquisition */
+function acquisition() {
+  const t = pick(D.totals)[0];
+  const tp = prev(D.totals);
+  set("a-sessions", n0.format(t.sessions)); vsLast("a-sessions-n", t.sessions, tp && tp.sessions);
+  set("a-er", pct(t.engagement_rate));
+  const cat = Object.fromEntries(pick(D.categories).map(r => [r.channel_category, r]));
+  const paid = cat["Paid"] ? cat["Paid"].sessions : 0, earned = cat["Earned"] ? cat["Earned"].sessions : 0;
+  set("a-paid", n0.format(paid)); set("a-paid-n", `${pct(paid / t.sessions)} of sessions`);
+  document.getElementById("a-paid-p").style.width = paid / t.sessions * 100 + "%";
+  set("a-earned", n0.format(earned)); set("a-earned-n", `${pct(earned / t.sessions)} of sessions`);
+  document.getElementById("a-earned-p").style.width = earned / t.sessions * 100 + "%";
+
+  const rows = D.category_month.filter(r => r.fiscal_year === fy && r.website === site).map(r => ({ ...r, label: monthOf(r.month) }));
+  embed("#c-cat-month", {
+    width: "container", height: 240, data: { values: rows },
+    mark: { type: "bar", width: { band: 0.7 } },
+    encoding: {
+      x: { field: "label", type: "ordinal", sort: { field: "month" }, axis: { title: null, labelAngle: 0 } },
+      y: { field: "sessions", type: "quantitative", axis: { title: null, grid: true, format: "~s", tickCount: 4 } },
+      color: { field: "channel_category", type: "nominal", scale: colorScale(["Earned", "Paid", "Direct and unassigned"], CAT_C), legend: null },
+      order: { field: "channel_category", sort: "ascending" },
+      tooltip: [{ field: "label", title: "Month" }, { field: "channel_category", title: "Category" }, { field: "sessions", title: "Sessions", format: "," }]
+    }
+  });
+
+  const ch = pick(D.channels).sort((a, b) => b.engagement_rate - a.engagement_rate);
+  let html = `<thead><tr><th>Channel</th><th class="r">Sessions</th><th style="min-width:160px">Engagement rate</th><th class="r">Avg engagement</th><th class="r">Key events per 1,000</th></tr></thead><tbody>`;
+  html += ch.map(r => `<tr><td>${esc(r.channel_group)}</td><td class="r">${n0.format(r.sessions)}</td><td>${cellbar(r.engagement_rate, r.engagement_rate < LOW)}</td>
+    <td class="r">${mmss(r.avg_engagement_per_session)}</td><td class="r">${(r.key_events / r.sessions * 1000).toFixed(1)}</td></tr>`).join("");
+  document.getElementById("t-quality").innerHTML = html + "</tbody>";
+
+  const nu = pick(D.channels).sort((a, b) => b.new_users - a.new_users);
+  embed("#c-new", {
+    width: "container", height: 250, data: { values: nu },
+    encoding: { y: { field: "channel_group", type: "nominal", sort: "-x", axis: { title: null } },
+                x: { field: "new_users", type: "quantitative", axis: { title: null, grid: true, format: "~s", tickCount: 4 } } },
+    layer: [
+      { mark: { type: "bar", color: css("--green"), cornerRadiusEnd: 4, height: { band: 0.65 } },
+        encoding: { tooltip: [{ field: "channel_group", title: "Channel" }, { field: "new_users", title: "New users", format: "," }] } },
+      { mark: { type: "text", align: "left", dx: 4, fontSize: 11, color: css("--muted") }, encoding: { text: { field: "new_users", format: "," } } }
+    ]
+  });
+
+  const src = pick(D.sources).sort((a, b) => b.sessions - a.sessions);
+  html = `<thead><tr><th>Source / medium</th><th>Channel</th><th class="r">Sessions</th><th style="min-width:140px">Engagement rate</th><th class="r">Key events</th></tr></thead><tbody>`;
+  html += src.map(r => `<tr><td>${esc(r.source)} / ${esc(r.medium)}</td><td>${esc(r.channel_group)}</td><td class="r">${n0.format(r.sessions)}</td>
+    <td>${cellbar(r.engagement_rate, r.engagement_rate < LOW)}</td><td class="r">${n0.format(r.key_events)}</td></tr>`).join("");
+  document.getElementById("t-sources").innerHTML = html + "</tbody>";
+
+  const camp = pick(D.campaigns).sort((a, b) => b.sessions - a.sessions);
+  html = `<thead><tr><th>Campaign</th><th>Channel</th><th class="r">Sessions</th><th style="min-width:140px">Engagement rate</th><th class="r">Key events</th></tr></thead><tbody>`;
+  html += camp.map(r => `<tr><td>${esc(cap(r.campaign))}</td><td>${esc(r.channel_group)}</td><td class="r">${n0.format(r.sessions)}</td>
+    <td>${cellbar(r.engagement_rate, r.engagement_rate < LOW)}</td><td class="r">${n0.format(r.key_events)}</td></tr>`).join("");
+  if (!camp.length) html += `<tr><td colspan="5" style="color:var(--muted)">No named campaigns for this website and year.</td></tr>`;
+  document.getElementById("t-campaigns").innerHTML = html + "</tbody>";
+
+  const credited = pick(D.credited).find(r => String(r.is_credited_to_earlier_source) === "True");
+  const unassigned = pick(D.channels).find(r => r.channel_group === "Unassigned");
+  document.getElementById("about").innerHTML = `
+    <p><b style="color:var(--text)">Channels follow GA4's default rules.</b> A session's source is the first one GA4 collected in it. A session that arrives with none is direct, unless the same visitor came from somewhere else in the last 90 days: then it's credited to that earlier source, as GA4's reports do. ${credited ? `That moved ${n0.format(credited.sessions)} sessions (${pct(credited.sessions / t.sessions)}) out of Direct this year.` : ""}</p>
+    <p><b style="color:var(--text)">Unassigned</b> is traffic GA4 can't place in a channel, like a QR code with no medium or a print badge. ${unassigned ? `${n0.format(unassigned.sessions)} sessions (${pct(unassigned.sessions / t.sessions)}) this year.` : ""} Tagging links with a standard medium fixes it at the source.</p>
+    <p><b style="color:var(--text)">Engaged sessions</b> lasted 10 seconds or more, viewed two or more pages, or included a key event (a sign-up or an event registration).</p>`;
+}
+
+/* audience */
+function audience() {
+  const t = pick(D.totals)[0];
+  set("u-eng", n0.format(t.engaged_sessions));
+  document.getElementById("u-eng-p").style.width = t.engagement_rate * 100 + "%";
+  set("u-eng-n", `${pct(t.engagement_rate)} of ${n0.format(t.sessions)} sessions`);
+  const reg = pick(D.regions);
+  const engTotal = reg.reduce((s, r) => s + r.engaged_sessions, 0);
+  const americas = reg.find(r => r.region === "Americas");
+  set("u-out", pct(1 - (americas ? americas.engaged_sessions : 0) / engTotal));
+  set("u-countries", n0.format(t.countries_reached));
+  const dev = pick(D.devices);
+  const devTotal = dev.reduce((s, r) => s + r.sessions, 0);
+  set("u-mobile", pct(dev.filter(r => r.device_category !== "desktop").reduce((s, r) => s + r.sessions, 0) / devTotal));
+
+  document.getElementById("regions").innerHTML = REGIONS.map(name => {
+    const r = reg.find(x => x.region === name);
+    if (!r) return "";
+    const share = r.engaged_sessions / engTotal;
+    return `<div class="region" style="--c:var(${REGION_C[name]})">
+      <div class="top"><span class="name">${name}</span><span class="share">${pct(share)}</span></div>
+      <div class="bar"><div style="width:${share * 100}%"></div></div>
+      <dl class="facts"><dt>Engaged sessions</dt><dd>${n0.format(r.engaged_sessions)}</dd><dt>Engagement rate</dt><dd>${pct(r.engagement_rate)}</dd>
+      <dt>New users</dt><dd>${n0.format(r.new_users)}</dd><dt>Countries reached</dt><dd>${r.countries_reached}</dd></dl></div>`;
+  }).join("");
+
+  const rm = D.region_month.filter(r => r.fiscal_year === fy && r.website === site && r.region !== "Other / Unknown").map(r => ({ ...r, label: monthOf(r.month) }));
+  embed("#c-region-month", {
+    width: "container", height: 230, data: { values: rm },
+    mark: { type: "bar", width: { band: 0.7 } },
+    encoding: {
+      x: { field: "label", type: "ordinal", sort: { field: "month" }, axis: { title: null, labelAngle: 0 } },
+      y: { field: "engaged_sessions", type: "quantitative", axis: { title: null, grid: true, format: "~s", tickCount: 4 } },
+      color: { field: "region", type: "nominal", scale: colorScale(REGIONS, REGION_C), legend: null },
+      order: { field: "region", sort: "ascending" },
+      tooltip: [{ field: "label", title: "Month" }, { field: "region", title: "Region" }, { field: "engaged_sessions", title: "Engaged sessions", format: "," }]
+    }
+  });
+
+  const rates = REGIONS.map(n => reg.find(r => r.region === n)).filter(Boolean).sort((a, b) => b.engagement_rate - a.engagement_rate);
+  const flagged = D.flags.filter(f => f.fiscal_year === fy);
+  const cleanApac = pick(D.regions_without_flagged).find(r => r.region === "Asia-Pacific");
+  const apac = reg.find(r => r.region === "Asia-Pacific");
+  document.getElementById("region-rates").innerHTML = rates.map(r => `<div class="rate-row" style="--c:var(${REGION_C[r.region]})">
+      <span class="chip" style="font-weight:600">${r.region}</span><div class="t"><div style="width:${r.engagement_rate * 100}%"></div></div><span style="text-align:right;font-weight:600">${pct(r.engagement_rate)}</span></div>`).join("")
+    + (flagged.length && apac && site !== "Member portal" && site !== "Learning hub" ? `<div class="flag"><b>FLAG</b><span>${flagged.map(f => f.country).join(", ").replace(/, ([^,]*)$/, " and $1")} send heavy traffic with very little engagement (${flagged.map(f => `${f.country} ${pct(f.engagement_rate)}`).join(", ")}), most likely bots. Without them, Asia-Pacific's engagement rate is ${pct(cleanApac.engagement_rate)} instead of ${pct(apac.engagement_rate)}, in line with the other regions.</span></div>` : "");
+
+  const mix = D.devices.filter(r => r.fiscal_year === fy && r.website !== "All" && (site === "All" || r.website === site));
+  const siteTotals = {};
+  mix.forEach(r => siteTotals[r.website] = (siteTotals[r.website] || 0) + r.engaged_sessions);
+  const mixRows = mix.map(r => ({ ...r, share: r.engaged_sessions / siteTotals[r.website], name: cap(r.device_category) }));
+  embed("#c-device-mix", {
+    width: "container", height: Math.max(90, Object.keys(siteTotals).length * 52), data: { values: mixRows },
+    encoding: { y: { field: "website", type: "nominal", sort: SITES, axis: { title: null } } },
+    layer: [
+      { mark: { type: "bar", height: { band: 0.6 } },
+        encoding: { x: { field: "share", type: "quantitative", stack: "zero", axis: null },
+                    color: { field: "device_category", type: "nominal", scale: colorScale(["desktop", "mobile", "tablet"], DEVICE_C), legend: null },
+                    order: { field: "device_category", sort: "ascending" },
+                    tooltip: [{ field: "website", title: "Website" }, { field: "name", title: "Device" }, { field: "engaged_sessions", title: "Engaged sessions", format: "," },
+                              { field: "share", title: "Share", format: ".0%" }] } },
+      { transform: [{ filter: "datum.share >= 0.08" }, { stack: "share", groupby: ["website"], sort: [{ field: "device_category" }], as: ["x0", "x1"] },
+                    { calculate: "(datum.x0 + datum.x1) / 2", as: "mid" }],
+        mark: { type: "text", color: "#fff", fontSize: 11, fontWeight: 600 },
+        encoding: { x: { field: "mid", type: "quantitative" }, text: { field: "share", format: ".0%" } } }
+    ]
+  });
+
+  const countries = pick(D.countries).sort((a, b) => b.engaged_sessions - a.engaged_sessions).slice(0, 20);
+  let html = `<thead><tr><th>Country</th><th>Region</th><th class="r">Engaged sessions</th><th class="r">Sessions</th><th class="r">New users</th><th style="min-width:180px">Engagement rate</th></tr></thead><tbody>`;
+  html += countries.map(r => `<tr><td>${esc(r.country)}</td><td><span class="chip" style="--c:var(${REGION_C[r.region]})">${esc(r.region)}</span></td>
+    <td class="r">${n0.format(r.engaged_sessions)}</td><td class="r">${n0.format(r.sessions)}</td><td class="r">${n0.format(r.new_users)}</td>
+    <td>${cellbar(r.engagement_rate, r.engagement_rate < LOW)}</td></tr>`).join("");
+  document.getElementById("t-countries").innerHTML = html + "</tbody>";
+}
+
+/* content */
+function content() {
+  const t = D.insights_totals.find(r => r.fiscal_year === fy);
+  const tp = D.insights_totals.find(r => r.fiscal_year === fy - 1);
+  set("i-pv", n0.format(t.page_views)); vsLast("i-pv-n", t.page_views, tp && tp.page_views);
+  set("i-read", n0.format(t.pages_read));
+  set("i-time", mmss(t.time_per_view));
+  const types = D.insights_types.filter(r => r.fiscal_year === fy).sort((a, b) => b.page_views - a.page_views);
+  set("i-type", cap(types[0].content_type) + "s");
+  set("i-type-n", `${pct(types[0].page_views / t.page_views)} of Insights views`);
+
+  document.getElementById("type-legend").innerHTML = TYPES.map(c => `<span><i style="background:var(${TYPE_C[c]})"></i>${cap(c)}s</span>`).join("");
+  const months = D.insights_month.filter(r => fyOfMonth(r.month) === fy && r.content_type).map(r => ({ ...r, label: monthOf(r.month) }));
+  embed("#c-ins-month", {
+    width: "container", height: 230, data: { values: months },
+    mark: { type: "bar", width: { band: 0.7 } },
+    encoding: {
+      x: { field: "label", type: "ordinal", sort: { field: "month" }, axis: { title: null, labelAngle: 0 } },
+      y: { field: "page_views", type: "quantitative", axis: { title: null, grid: true, format: "~s", tickCount: 4 } },
+      color: { field: "content_type", type: "nominal", scale: colorScale(TYPES, TYPE_C), legend: null },
+      order: { field: "content_type", sort: "ascending" },
+      tooltip: [{ field: "label", title: "Month" }, { field: "content_type", title: "Type" }, { field: "page_views", title: "Page views", format: "," }]
+    }
+  });
+
+  const max = types[0].page_views;
+  document.getElementById("types").innerHTML = types.map(r => `<div class="type-row" style="--c:var(${TYPE_C[r.content_type]})">
+    <span class="chip">${cap(r.content_type)}s</span><div class="t"><div style="width:${r.page_views / max * 100}%"></div></div>
+    <span style="text-align:right">${pct(r.page_views / t.page_views)}</span></div>
+    <div style="margin:-6px 0 2px 100px;color:var(--muted);font-size:12px">${n0.format(r.page_views)} views · ${mmss(r.time_per_view)} per view · ${r.pages_read} pages</div>`).join("");
+
+  renderPages();
+
+  const byMonth = {};
+  D.insights_month.filter(r => fyOfMonth(r.month) === fy && r.content_type).forEach(r => { (byMonth[r.month] = byMonth[r.month] || {})[r.content_type] = r.page_views; });
+  const ms = Object.keys(byMonth).sort();
+  let html = `<thead><tr><th>Type</th>${ms.map(m => `<th class="r">${monthOf(m)}</th>`).join("")}<th class="r">Total</th></tr></thead><tbody>`;
+  html += TYPES.map(c => {
+    const vals = ms.map(m => byMonth[m][c] || 0);
+    const peak = Math.max(...vals);
+    return `<tr><td><span class="chip" style="--c:var(${TYPE_C[c]})">${cap(c)}s</span></td>${vals.map(v => `<td class="r"${v === peak && v ? ' style="font-weight:700"' : ""}>${n0.format(v)}</td>`).join("")}<td class="r"><b>${n0.format(vals.reduce((a, b) => a + b, 0))}</b></td></tr>`;
+  }).join("");
+  document.getElementById("t-content-month").innerHTML = html + "</tbody>";
+}
+
+function renderPages() {
+  if (!D) return;
+  const q = document.getElementById("f-title").value.trim().toLowerCase();
+  const rows = D.insights_pages.filter(r => r.fiscal_year === fy && (!q || r.page_title.toLowerCase().includes(q) || r.content_type.includes(q)))
+    .sort((a, b) => b.page_views - a.page_views);
+  const max = rows.length ? rows[0].page_views : 1;
+  let html = `<thead><tr><th>#</th><th>Title</th><th>Type</th><th>Path</th><th style="min-width:200px">Page views</th><th class="r">Time per view</th></tr></thead><tbody>`;
+  html += rows.map((r, i) => `<tr><td style="color:var(--muted)">${i + 1}</td><td>${esc(r.page_title)}</td>
+    <td><span class="chip" style="--c:var(${TYPE_C[r.content_type]})">${cap(r.content_type)}</span></td>
+    <td style="color:var(--muted);font-size:12px">${esc(r.page_path)}</td>
+    <td><div class="cellbar" style="grid-template-columns:minmax(60px,1fr) 56px"><div class="t"><div style="width:${r.page_views / max * 100}%"></div></div><span class="r">${n0.format(r.page_views)}</span></div></td>
+    <td class="r">${mmss(r.time_per_view)}</td></tr>`).join("");
+  if (!rows.length) html += `<tr><td colspan="6" style="color:var(--muted)">No pages match.</td></tr>`;
+  document.getElementById("t-pages").innerHTML = html + "</tbody>";
+}
+</script>
+</body>
+</html>

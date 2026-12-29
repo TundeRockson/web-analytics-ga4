@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: stg_ga4__events
+    description: >
+      Every GA4 event once, with device, geo and traffic source records flattened and the event parameters
+      this project uses pulled out of the nested list. Page paths are lower case, with no query string or trailing slash.
+    columns:
+      - name: event_key
+        description: A hash of the fields that make an event unique. Exact duplicates in the export share one.
+        tests: [unique, not_null]
+      - name: session_key
+        description: user_pseudo_id and ga_session_id together, which GA4 needs to tell sessions apart.
+        tests: [not_null]
+      - name: stream_id
+        tests:
+          - relationships:
+              arguments: {to: ref('ga4_streams'), field: stream_id}

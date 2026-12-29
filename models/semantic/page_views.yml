@@ -1,0 +1,70 @@
+version: 2
+
+semantic_models:
+  - name: page_views
+    description: One row per page view, from fct_ga4__page_views.
+    model: ref('fct_ga4__page_views')
+    defaults:
+      agg_time_dimension: view_date
+    entities:
+      - name: page_view
+        type: primary
+        expr: page_view_key
+      - name: session
+        type: foreign
+        expr: session_key
+    dimensions:
+      - name: view_date
+        type: time
+        type_params:
+          time_granularity: day
+      - name: page_website
+        type: categorical
+        expr: website
+      - name: page_path
+        type: categorical
+      - name: page_title
+        type: categorical
+      - name: site_section
+        type: categorical
+      - name: content_type
+        type: categorical
+    measures:
+      - name: page_view_count
+        agg: count
+        expr: page_view_key
+      - name: page_engagement_seconds_total
+        agg: sum
+        expr: engagement_seconds
+      - name: pages_viewed_count
+        description: Distinct pages viewed.
+        agg: count_distinct
+        expr: "page_path"
+
+metrics:
+  - name: page_views
+    label: Page views
+    type: simple
+    type_params:
+      measure: page_view_count
+
+  - name: pages_read
+    label: Pages read
+    description: Distinct pages viewed at least once.
+    type: simple
+    type_params:
+      measure: pages_viewed_count
+
+  - name: page_engagement_seconds
+    label: Engagement time on pages (seconds)
+    type: simple
+    type_params:
+      measure: page_engagement_seconds_total
+
+  - name: time_per_view
+    label: Time per view
+    description: Engagement seconds per page view.
+    type: ratio
+    type_params:
+      numerator: page_engagement_seconds
+      denominator: page_views

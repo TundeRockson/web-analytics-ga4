@@ -1,0 +1,7 @@
+web_analytics:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: web_analytics.duckdb
+      threads: 4
