@@ -1,5 +1,4 @@
--- How engaged each country's visits are, with a flag on countries whose traffic looks like bots:
--- real volume, almost no engagement. GA4 doesn't filter these, so reports should say so.
+-- Engagement by country, flagging likely bot traffic (lots of sessions, almost no engagement).
 -- Grain: one row per country and fiscal year.
 
 with

@@ -1,5 +1,4 @@
--- One row per GA4 event, with the nested fields unpacked and the parameters this project uses pulled out.
--- GA4 sometimes exports the same event twice; only the first copy is kept.
+-- Nested fields unpacked, the params we use pulled out, duplicate exports dropped.
 -- Grain: one row per event.
 
 with

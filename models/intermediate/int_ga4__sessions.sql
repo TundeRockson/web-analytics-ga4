@@ -1,5 +1,4 @@
--- Events rolled up to sessions, the way GA4 counts them.
--- A session's source is the first one GA4 collected in it; a session with none is direct.
+-- Session source = first one GA4 collected; none means direct.
 -- Grain: one row per session.
 
 with

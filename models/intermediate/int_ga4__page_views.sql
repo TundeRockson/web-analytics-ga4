@@ -1,6 +1,4 @@
--- Each page view with the engagement time GA4 recorded on that page.
--- GA4 sends engagement time on later user_engagement events, so each one is credited to the page
--- view before it in the same session.
+-- GA4 sends engagement time on later user_engagement events; credit it to the page view before.
 -- Grain: one row per page view.
 
 with

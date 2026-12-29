@@ -11,9 +11,6 @@
 <meta property="og:url" content="https://tunderockson.github.io/web-analytics-ga4/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/vega@5.30.0/build/vega.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/vega-lite@5.21.0/build/vega-lite.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/vega-embed@6.26.0/build/vega-embed.min.js"></script>
@@ -39,7 +36,7 @@
   --chrome: #ecebe7; --select: #33332f; --link: #86b6ef; --blue: #5a9be6; --purple: #b57cc0; --cell-bar: #2aa9d6;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 a { color: var(--link); }
 .wrap { max-width: 1320px; margin: 0 auto; padding: 0 32px 40px; }
 .masthead { background: var(--card); border-bottom: 1px solid var(--line); }
@@ -88,7 +85,7 @@ td.r, th.r { text-align: right; }
 .chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .chip::before { content: ""; width: 9px; height: 9px; border-radius: 2px; background: var(--c); }
 .regions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.region { border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: 8px; padding: 14px 16px; }
+.region { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
 .region .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .region .name { font-size: 15px; font-weight: 600; }
 .region .share { font-size: 24px; font-weight: 700; }
@@ -111,7 +108,7 @@ td.r, th.r { text-align: right; }
 section[data-page] { display: none; }
 section[data-page].on { display: block; }
 footer { margin-top: 20px; color: var(--muted); font-size: 12px; }
-#vg-tooltip-element { font-family: Inter, system-ui, sans-serif; }
+#vg-tooltip-element { font-family: system-ui, sans-serif; }
 @media (max-width: 1000px) {
   .regions { grid-template-columns: minmax(0, 1fr); }
 }
@@ -346,7 +343,7 @@ const PAGES = {
 };
 
 function vlConfig() {
-  return { background: null, font: "Inter, system-ui, sans-serif", view: { stroke: null },
+  return { background: null, font: "system-ui, sans-serif", view: { stroke: null },
     axis: { labelColor: css("--muted"), titleColor: css("--muted"), labelFontSize: 11, titleFontSize: 11, titleFontWeight: 400,
             domainColor: css("--line"), tickColor: css("--line"), gridColor: css("--line") } };
 }

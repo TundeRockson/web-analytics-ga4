@@ -1,5 +1,4 @@
--- GA4's last non-direct click: a direct session inherits the user's most recent non-direct source,
--- if one came within the lookback window. Sessions that arrived with a source keep it.
+-- Last non-direct click: direct sessions take the user's latest non-direct source within the lookback.
 -- Grain: one row per session.
 
 with

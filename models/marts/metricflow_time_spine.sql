@@ -1,6 +1,4 @@
--- One row per day for MetricFlow, with the fiscal year as a custom grain.
--- It runs one day past the as-of date, for sessions that end after midnight.
--- Grain: one row per day.
+-- Runs one day past the as-of date for sessions that cross midnight.
 
 with
 

@@ -5,47 +5,33 @@ of key and value pairs. This dbt project turns that export into sessions and pag
 GA4 itself counts them, then defines every metric once in a MetricFlow semantic layer, so every chart
 reads the same number.
 
-**[Open the dashboard](https://tunderockson.github.io/web-analytics-ga4/)**: website overview,
-marketing and acquisition, audience and reach, and Insights content.
+The [dashboard](https://tunderockson.github.io/web-analytics-ga4/) has four pages: website overview,
+marketing and acquisition, audience and reach, and content.
 
 [![Website analytics dashboard](docs/dashboard.png)](https://tunderockson.github.io/web-analytics-ga4/)
 
-The data is synthetic. It describes Company A, a placeholder professional association with three
-websites on one GA4 property. A seeded script writes it in the shape of GA4's BigQuery export, so
-anyone can rebuild every number here.
+The data is synthetic. Company A is a made-up professional association with three websites on one GA4
+property, and a seeded script writes 644,000 events over two and a half fiscal years into 911 daily files
+in the shape of GA4's BigQuery export. That becomes about 89,700 sessions and 217,000 page views. There are
+31 dbt tests plus `mf validate-configs`, and CI fails if the dashboard data is stale.
 
-This project is based on work I've done on the job, anonymized and rebuilt from scratch for this repo.
-No employer code, data or names are included.
+Worth a look: `int_ga4__session_attribution.sql` for GA4's attribution rule, `macros/default_channel_group.sql`
+for the channel rules, `models/semantic/` for the metric definitions, and `scripts/export_dashboard.py`
+for how the dashboard gets its numbers from MetricFlow.
 
-## At a glance
+Stack:
 
 | | |
 |---|---|
-| **Question** | How much traffic do the websites get, where does it come from, who engages, and what do they read? |
-| **Output** | Session and page view marts, a MetricFlow semantic layer with 14 metrics, and a four page dashboard |
-| **Method** | GA4's own session, engagement and channel rules rebuilt in SQL, including last non-direct click attribution |
-| **Scale** | 644,000 raw events in 911 daily files, 89,700 sessions, 217,000 page views, 53,800 visitors over two and a half fiscal years |
-| **Checks** | 31 dbt tests, MetricFlow config validation, and CI that rebuilds everything and fails if the dashboard data is stale |
-
-**Tools used**
-
-| Area | Tools |
-|---|---|
-| Transformation | dbt Core with the dbt-duckdb adapter, DuckDB reading the daily parquet files directly |
-| Semantic layer | MetricFlow (dbt semantic layer): semantic models, simple and ratio metrics, a time spine with a fiscal year custom grain |
-| SQL | nested structs and lists, lambda functions over arrays, window functions with `ignore nulls`, regular expressions, `qualify` |
-| dbt features | sources over a file glob, Jinja macros, seeds, project variables, a custom generic test, singular tests |
-| Python | numpy and pyarrow to write the nested GA4 export; the MetricFlow CLI for the dashboard export |
-| Dashboard | HTML, CSS and JavaScript with Vega-Lite charts, light and dark themes, served by GitHub Pages |
-| Engineering | Git, GitHub Actions CI, Mermaid diagrams |
-
-**Where to look first:** `models/intermediate/int_ga4__session_attribution.sql` for GA4's attribution rule,
-`macros/default_channel_group.sql` for the channel rules, `models/semantic/` for the metric definitions,
-and `scripts/export_dashboard.py` for how the dashboard reads them.
+| Models | dbt Core on DuckDB, reading the daily parquet files directly through a source over a file glob |
+| Semantic layer | MetricFlow: semantic models, simple and ratio metrics, a time spine with a fiscal year custom grain |
+| SQL | nested structs and lists, lambda functions over arrays, `ignore nulls` window functions, regex, `qualify` |
+| Python | numpy and pyarrow to write the nested export, the MetricFlow CLI for the dashboard data |
+| Dashboard | Vega-Lite on GitHub Pages, with CI on GitHub Actions |
 
 ## What GA4 data makes hard
 
-The generator plants each of these, and the project handles each one:
+Each of these is in the synthetic export:
 
 | Problem | How it's handled |
 |---|---|
@@ -104,7 +90,7 @@ grouped by `metric_time__fiscal_year`.
 `models/semantic/` defines two semantic models and 14 metrics, among them sessions, engaged sessions,
 engagement rate, users, new users, average engagement per session, key events, page views, pages read and
 time per view. Ratios are defined as ratios, so an engagement rate is always engaged sessions over sessions
-for whatever slice is asked, never an average of averages.
+for whatever slice is asked, rather than an average of averages.
 
 The dashboard never queries the marts for a metric. `scripts/export_dashboard.py` asks MetricFlow, for
 example:
