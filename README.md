@@ -117,7 +117,7 @@ http://localhost:8000.
 
 ## About
 
-Built by Tunde Rockson. I'm an analytics engineer working in dbt, SQL and PostgreSQL.
+Built by Tunde Rockson. I'm a data analyst/analytics engineer working in dbt, SQL and PostgreSQL.
 Also see [membership-retention](https://github.com/TundeRockson/membership-retention),
 [crm-migration-merge](https://github.com/TundeRockson/crm-migration-merge) and
 [registration-pacing](https://github.com/TundeRockson/registration-pacing).
