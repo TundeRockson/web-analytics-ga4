@@ -5,10 +5,10 @@ of key and value pairs. This dbt project turns that export into sessions and pag
 GA4 itself counts them, then defines every metric once in a MetricFlow semantic layer, so every chart
 reads the same number.
 
-**[Open the dashboard](https://tunderockson.github.io/web-analytics-ga4-dbt/)**: website overview,
+**[Open the dashboard](https://tunderockson.github.io/web-analytics-ga4/)**: website overview,
 marketing and acquisition, audience and reach, and Insights content.
 
-[![Website analytics dashboard](docs/dashboard.png)](https://tunderockson.github.io/web-analytics-ga4-dbt/)
+[![Website analytics dashboard](docs/dashboard.png)](https://tunderockson.github.io/web-analytics-ga4/)
 
 The data is synthetic. It describes Company A, a placeholder professional association with three
 websites on one GA4 property. A seeded script writes it in the shape of GA4's BigQuery export, so
@@ -132,9 +132,9 @@ http://localhost:8000.
 ## About
 
 Built by Tunde Rockson. I'm an analytics engineer working in dbt, SQL and PostgreSQL.
-Also see [membership-retention-dbt](https://github.com/TundeRockson/membership-retention-dbt),
-[crm-migration-merge-dbt](https://github.com/TundeRockson/crm-migration-merge-dbt) and
-[registration-pacing-dbt](https://github.com/TundeRockson/registration-pacing-dbt).
+Also see [membership-retention](https://github.com/TundeRockson/membership-retention),
+[crm-migration-merge](https://github.com/TundeRockson/crm-migration-merge) and
+[registration-pacing](https://github.com/TundeRockson/registration-pacing).
 [LinkedIn](https://www.linkedin.com/in/akintunderockson/) · [GitHub](https://github.com/TundeRockson)
 
 © 2026 Akintunde Rockson. All rights reserved. You're welcome to read and run this code; please ask before reusing it.
