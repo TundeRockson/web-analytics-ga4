@@ -5,10 +5,10 @@ of key and value pairs. This dbt project turns that export into sessions and pag
 GA4 itself counts them, then defines every metric once in a MetricFlow semantic layer, so every chart
 reads the same number.
 
-The [dashboard](https://tunderockson.github.io/web-analytics-ga4/) has four pages: website overview,
+The [dashboard](https://tunderockson.com/web-analytics-ga4/) has four pages: website overview,
 marketing and acquisition, audience and reach, and content.
 
-[![Website analytics dashboard](docs/dashboard.png)](https://tunderockson.github.io/web-analytics-ga4/)
+[![Website analytics dashboard](docs/dashboard.png)](https://tunderockson.com/web-analytics-ga4/)
 
 The data is synthetic. Company A is a made-up professional association with three websites on one GA4
 property, and a seeded script writes 644,000 events over two and a half fiscal years into 911 daily files
